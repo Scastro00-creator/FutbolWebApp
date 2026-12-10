@@ -7,12 +7,23 @@ Use cWebPanel.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebForm.pkg
+Use cWebButton.pkg
+Use cWebList.pkg
+Use cWebColumn.pkg
 
 Use cligaDataDictionary.dd
+Use cequipoDataDictionary.dd
+
+// oSelectEquipo y oZoomEquipo usan oSelectLiga (que a su vez usa esta vista),
+// asi que no podemos hacer "Use SelectEquipo.wo" aqui sin crear un ciclo.
+// Register_Object le dice al compilador que esos objetos existiran; como solo
+// los usamos dentro de procedimientos (en tiempo de ejecucion) ya estan creados.
+Register_Object oSelectEquipo
+Register_Object oZoomEquipo
 
 Object oZoomLiga is a cWebView
     Set piColumnCount to 12
-    Set psCaption to "ZoomLiga"
+    Set psCaption to "Liga"
     Set peWebViewStyle to wvsDrilldown
     Set peViewType to vtZoom
     Set pbShowCaption to False
@@ -20,6 +31,12 @@ Object oZoomLiga is a cWebView
     Set piMaxWidth to 1024
 
     Object oliga_DD is a cligaDataDictionary
+    End_Object 
+
+    // SPRINT 4 - FROM PARENT (2a version): equipos de la liga dentro de la Zoom
+    Object oequipo_DD is a cequipoDataDictionary
+        Set DDO_Server To oliga_DD
+        Set Constrain_File To liga.File_Number
     End_Object 
 
     Set Main_DD To oliga_DD
@@ -69,6 +86,58 @@ Object oZoomLiga is a cWebView
             Set peLabelPosition to lpTop
             Set psLabel to "EquiposMax"
         End_Object 
+
+        // SPRINT 4 - FROM PARENT (1a version): boton que abre los equipos de la liga.
+        // El Server del boton es oliga_DD y liga es padre de equipo, asi que
+        // oSelectEquipo llega como nfFromParent y se restringe solo a esta liga.
+        // (Se usa NavigateForward en el OnClick en vez de WebRegisterPath porque
+        //  oSelectEquipo se crea despues que esta vista; ver Register_Object arriba.)
+        Object oEquiposBtn is a cWebButton
+            Set piColumnSpan to 4
+            Set piColumnIndex to 0
+            Set psCaption to "Ver equipos"
+
+            Procedure OnClick
+                Send NavigateForward of oSelectEquipo Self
+            End_Procedure
+        End_Object 
+
+        // SPRINT 4 - FROM PARENT (2a version): en vez del boton, los equipos
+        // de la liga se ven directamente en la Zoom (oequipo_DD esta restringido
+        // con Constrain_File a la liga actual). Si solo quereis esta version,
+        // borrad el objeto oEquiposBtn de arriba.
+        Object oEquiposList is a cWebList
+            Set Server to oequipo_DD
+            Set piColumnSpan to 12
+            Set piColumnIndex to 0
+            Set psLabel to "Equipos de la liga"
+            Set peLabelPosition to lpTop
+            Set piHeight to 250
+            Set pbServerOnRowClick to True
+            Set piSortColumn to 1
+
+            Object oequipoID is a cWebColumn
+                Entry_Item equipo.ID
+                Set psCaption to "ID"
+                Set piWidth to 60
+            End_Object 
+
+            Object oequipoNombre is a cWebColumn
+                Entry_Item equipo.Nombre
+                Set psCaption to "Equipo"
+                Set piWidth to 400
+            End_Object 
+
+            // Al pulsar un equipo abrimos su ficha (nfFromMain: mismo fichero equipo)
+            Procedure OnRowClick String sRowId
+                Send NavigateForward of oZoomEquipo Self
+            End_Procedure
+
+            Procedure OnGetNavigateForwardData tWebNavigateData ByRef NavigateData Handle hoToView
+                Move True to NavigateData.bReadOnly
+            End_Procedure
+        End_Object 
+
     End_Object 
 
     Object oActionGroup is a cWebMenuGroup
@@ -124,7 +193,6 @@ Object oZoomLiga is a cWebView
         Get GetNavigateData to NavigateData
         Get HasRecord of hoDD to bHasRecord
 
-        // let's hide all buttons and then Show the ones we want
         WebSet pbRender of oEditBtn to False
         WebSet pbRender of oSaveBtn to False
         WebSet pbRender of oCancelChangesBtn to False
@@ -141,11 +209,9 @@ Object oZoomLiga is a cWebView
     End_Procedure
 
     Procedure OnViewSaved Handle hoServer Boolean bChanged
-        // Close after save
         Send NavigateClose Self
     End_Procedure
 
-    // this will close the view after a delete
     Procedure OnViewDeleted Handle hoDDO
         Send NavigateClose Self
     End_Procedure
@@ -153,22 +219,22 @@ Object oZoomLiga is a cWebView
     Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
         Case Begin
             Case (NavigateData.eNavigateType = nfFromMain)
-                // If from main, this is a propbably a main file Select to Zoom.
+                // Select -> Zoom del mismo fichero principal
                 Case Break
 
             Case (NavigateData.eNavigateType = nfFromParent)
-                // If from parent, this is a constrained drill down.
                 Case Break
 
             Case (NavigateData.eNavigateType = nfFromChild)
-                // If from child, this is a probably a parent Zoom from a Zoom.
                 Case Break
 
-            Case Else // must be nfUndefined
+            Case Else // nfUndefined
 
         Case End
 
         Send SetActionButtons
+
+        Send GridRefresh of oEquiposList
 
     End_Procedure
 
