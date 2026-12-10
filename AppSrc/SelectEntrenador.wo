@@ -15,7 +15,7 @@ Use cequipoDataDictionary.dd
 Use centrenadorDataDictionary.dd
 
 Object oSelectEntrenador is a cWebView
-    Set psCaption to "SelectEntrenador"
+    Set psCaption to "Entrenadors"
     Set peWebViewStyle to wvsDrilldown
     Set peViewType to vtUndefined
     Set piColumnCount to 12
@@ -46,34 +46,34 @@ Object oSelectEntrenador is a cWebView
         Set piSortColumn to 0
         Set piOrdering to 1
 
-        Object oligaID is a cWebColumn
-            Entry_Item liga.ID
-            Set psCaption to "liga.ID"
+        Object oentrenadorID is a cWebColumn
+            Entry_Item entrenador.ID
+            Set psCaption to "ID"
             Set piWidth to 100
         End_Object 
 
-        Object oligaNombre is a cWebColumn
-            Entry_Item liga.Nombre
-            Set psCaption to "liga.Nombre"
-            Set piWidth to 1000
+        Object oentrenadorNombre is a cWebColumn
+            Entry_Item entrenador.Nombre
+            Set psCaption to "Nombre"
+            Set piWidth to 400
         End_Object 
 
-        Object oligaPais is a cWebColumn
-            Entry_Item liga.Pais
-            Set psCaption to "liga.Pais"
-            Set piWidth to 500
+        Object oentrenadorApellido is a cWebColumn
+            Entry_Item entrenador.Apellido
+            Set psCaption to "Apellido"
+            Set piWidth to 400
         End_Object 
 
-        Object oligaEquipos is a cWebColumn
-            Entry_Item liga.Equipos
-            Set psCaption to "liga.Equipos"
-            Set piWidth to 100
+        Object oentrenadorNacionalidad is a cWebColumn
+            Entry_Item entrenador.Nacionalidad
+            Set psCaption to "Nacionalidad"
+            Set piWidth to 300
         End_Object 
 
-        Object oligaEquiposMax is a cWebColumn
-            Entry_Item liga.EquiposMax
-            Set psCaption to "liga.EquiposMax"
-            Set piWidth to 100
+        Object oequipoNombre is a cWebColumn
+            Entry_Item equipo.Nombre
+            Set psCaption to "Equipo"
+            Set piWidth to 400
         End_Object 
 
         Object oDetailButton is a cWebColumnButton
@@ -105,10 +105,12 @@ Object oSelectEntrenador is a cWebView
 
             Case Begin
                 Case (NavigateData.eNavigateType = nfFromParent)
+                    // Drill down desde el padre: abrimos la ficha
                     Send NavigateForward of oZoomEntrenador Self
                     Case Break
 
                 Case (NavigateData.eNavigateType = nfFromChild)
+                    // Busqueda del padre desde una Zoom hija: devolvemos la fila elegida
                     Send NavigateClose Self
                     Case Break
 
@@ -116,7 +118,7 @@ Object oSelectEntrenador is a cWebView
                     Send NavigateClose Self
                     Case Break
 
-                Case Else // must be nfUndefined
+                Case Else // nfUndefined (Dashboard / menu)
                     Send NavigateForward of oZoomEntrenador Self
 
             Case End
@@ -163,32 +165,28 @@ Object oSelectEntrenador is a cWebView
 
         Case Begin
             Case (NavigateData.eNavigateType = nfFromParent)
-                // If from parent, this is a constrained drill down
-                // If Row select does main-zoom we don't need this
+                // Drill down restringido: solo los registros del padre
                 WebSet pbRender of oDetailButton to False
                 Case Break
 
             Case (NavigateData.eNavigateType = nfFromChild)
-                // If from child, this is a probably a parent lookup from a Zoom
+                // Busqueda del padre desde una Zoom (prompt): no se crean registros aqui
+                WebSet pbRender of oNewButton to False
                 Case Break
 
             Case (NavigateData.eNavigateType = nfFromMain)
-                // If from main, this is a probably a main-file lookup from a Zoom
                 WebSet pbRender of oDetailButton to False
                 Case Break
 
-            Case Else // must be nfUndefined
-                // This may be the start of a drilldown query or this may be used for some kind of custom query.
-                // If Row select does main-zoom we don't need this
+            Case Else // nfUndefined
                 WebSet pbRender of oDetailButton to False
+                // Venimos del Dashboard o del menu: el DD no tiene registro,
+                // buscamos el primero para que la lista se llene
+                Send Request_Find of oentrenador_DD FIRST_RECORD (entrenador.File_Number) 1
+                Send GridRefresh of oList
 
         Case End
 
     End_Procedure
-
-Procedure OnBeforeShow
-    Send Request_Find of oentrenador_DD FIRST_RECORD (entrenador.File_Number) 1
-    Send GridRefresh of oList
-End_Procedure
 
 End_Object 

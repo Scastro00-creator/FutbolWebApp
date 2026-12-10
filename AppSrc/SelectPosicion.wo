@@ -153,14 +153,14 @@ Object oSelectPosicion is a cWebView
                 // This may be the start of a drilldown query or this may be used for some kind of custom query.
                 // If Row select does main-zoom we don't need this
                 WebSet pbRender of oDetailButton to False
+                // Venimos del Dashboard o del menu: el DD no tiene registro,
+                // buscamos el primero para que la lista se llene
+                Send Request_Find of oposicion_DD FIRST_RECORD (posicion.File_Number) 1
+                Send GridRefresh of oList
 
         Case End
 
     End_Procedure
     
-Procedure OnBeforeShow
-    Send Request_Find of oposicion_DD FIRST_RECORD (posicion.File_Number) 1
-    Send GridRefresh of oList
-End_Procedure
 
 End_Object 
