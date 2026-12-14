@@ -10,10 +10,15 @@ Use cWebForm.pkg
 Use cWebButton.pkg
 Use SelectEquipo.wo
 Use SelectPosicion.wo
+Use SelectJugadorPosicion.wo
+Use cWebList.pkg
+Use cWebColumn.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
 Use cjugadorDataDictionary.dd
+Use cposicionDataDictionary.dd
+Use cjugadorposicionDataDictionary.dd
 
 Object oZoomJugador is a cWebView
     Set piColumnCount to 12
@@ -33,6 +38,16 @@ Object oZoomJugador is a cWebView
 
     Object ojugador_DD is a cjugadorDataDictionary
         Set DDO_Server To oequipo_DD
+    End_Object 
+
+    // SPRINT 5: DDOs para la lista de posiciones del jugador
+    Object oposicion_DD is a cposicionDataDictionary
+    End_Object 
+
+    Object ojugadorposicion_DD is a cjugadorposicionDataDictionary
+        Set DDO_Server To ojugador_DD
+        Set DDO_Server To oposicion_DD
+        Set Constrain_File To jugador.File_Number
     End_Object 
 
     Set Main_DD To ojugador_DD
@@ -117,6 +132,41 @@ Object oZoomJugador is a cWebView
             Procedure OnClick
                 Send NavigatePath
             End_Procedure
+        End_Object 
+
+        // SPRINT 5 - Boton "Editar Posiciones" -> SelectJugadorPosicion
+        // El Main_DD de oSelectJugadorPosicion es jugadorposicion, hijo de jugador,
+        // asi que la navegacion es nfFromParent y llega con este jugador ya buscado.
+        Object oEditarPosicionesBtn is a cWebButton
+            Set piColumnSpan to 4
+            Set piColumnIndex to 4
+            Set psCaption to "Editar Posiciones"
+
+            WebRegisterPath ntNavigateForward oSelectJugadorPosicion
+
+            Procedure OnClick
+                If (not(HasRecord(ojugador_DD))) Begin
+                    Send ShowInfoBox "Guarda el jugador antes de editar sus posiciones."
+                    Procedure_Return
+                End
+                Send NavigatePath
+            End_Procedure
+        End_Object 
+
+        // SPRINT 5 - Lista con las posiciones de este jugador (solo lectura)
+        Object oPosicionesJugadorList is a cWebList
+            Set Server to ojugadorposicion_DD
+            Set piColumnSpan to 12
+            Set piColumnIndex to 0
+            Set psLabel to "Posiciones del jugador"
+            Set peLabelPosition to lpTop
+            Set piHeight to 200
+
+            Object oPosicionNombre is a cWebColumn
+                Entry_Item posicion.Nombre
+                Set psCaption to "Posicion"
+                Set piWidth to 300
+            End_Object 
         End_Object 
 
     End_Object 
@@ -214,7 +264,22 @@ Object oZoomJugador is a cWebView
         Case End
 
         Send SetActionButtons
+        Send RefrescarPosiciones
 
+    End_Procedure
+
+    // SPRINT 5: recarga la lista de posiciones del jugador.
+    // Indice 2 = uqJugadorPosicion (JugadorID, PosicionID).
+    Procedure RefrescarPosiciones
+        Send Request_Find of ojugadorposicion_DD FIRST_RECORD (jugadorposicion.File_Number) 2
+        Send GridRefresh of oPosicionesJugadorList
+    End_Procedure
+
+    // Al volver de SelectJugadorPosicion (atras) refrescamos la lista
+    // para que se vean las posiciones añadidas o quitadas.
+    Procedure OnNavigateBack Handle hoCallback tWebNavigateData NavigateData
+        Forward Send OnNavigateBack hoCallback NavigateData
+        Send RefrescarPosiciones
     End_Procedure
 
 End_Object 
