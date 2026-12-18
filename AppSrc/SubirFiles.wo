@@ -1,0 +1,176 @@
+﻿// C:\FutbolWebApp\AppSrc\SubirFiles.wo
+// SubirFiles
+//
+// SPRINT 6 - SUBIDA DE PDFs
+// - Los PDFs se guardan en dos carpetas del proyecto: "blanco" y "negro"
+//   (ver RutasPdf.pkg; se crean y se registran en WebResourceManager.wo).
+// - Boton oSubirBlancoBtn (cWebFileUploadButton): sube PDFs a 'blanco'.
+// - Dos cWebGroup (oGrupoBlanco y oGrupoNegro) registrados como zonas de
+//   drop en un cWebDragDropFileHelper: lo que se arrastra a cada grupo va
+//   a su carpeta.
+// - Validacion en dos pasos:
+//     1) Antes de subir: extension .pdf y tipo MIME de PDF (si no, se cancela).
+//     2) Despues de subir: el archivo tiene que empezar por "%PDF-".
+//        Si no, se borra (por si alguien renombra otro archivo a .pdf).
+
+Use cWebView.pkg
+Use cWebPanel.pkg
+Use cWebGroup.pkg
+Use cWebLabel.pkg
+Use cWebHtmlBox.pkg
+Use cWebFileUploadButton.pkg
+Use cWebDragDropFileHelper.pkg
+Use RutasPdf.pkg
+
+Object oSubirFiles is a cWebView
+    Set psCaption to "Subir PDFs"
+    Set peWebViewStyle to wvsDrilldown
+    Set peViewType to vtUndefined
+    Set piColumnCount to 12
+    Set pbShowCaption to False
+    Set piMaxWidth to 1024
+
+    Object oWebMainPanel is a cWebPanel
+        Set piColumnCount to 12
+        WebSetResponsive piColumnCount rmMobile to 4
+
+        Object oTituloLabel is a cWebLabel
+            Set piColumnSpan to 12
+            Set psCaption to "Subir PDFs"
+            Set psCSSClass to "WebLabel_Title"
+        End_Object
+
+        Object oAyudaLabel is a cWebLabel
+            Set piColumnSpan to 12
+            Set psCaption to "Solo se admiten archivos PDF. Usa el boton para subir a 'blanco' o arrastra los PDFs a uno de los dos grupos."
+        End_Object
+
+        // Boton para subir PDFs a la carpeta 'blanco'
+        Object oSubirBlancoBtn is a cWebFileUploadButton
+            Set piColumnSpan to 4
+            Set piColumnIndex to 0
+            Set psCaption to "Subir PDF a 'blanco'"
+            // Filtro del dialogo del navegador (solo es una ayuda, la validacion real es en el servidor)
+            Set psAccept to ".pdf,application/pdf"
+            Set pbMultiFile to True
+            Set pbServerOnUploadFinished to True
+            WebSetResponsive piColumnSpan rmMobile to 4
+
+            Function OnFileUpload String sFileName BigInt iBytes String sMime Returns String
+                Move (NombreArchivoSeguro(sFileName)) to sFileName
+                If (not(EsNombrePdf(sFileName, sMime))) Begin
+                    Send ShowInfoBox ("'" + sFileName + "' no es un PDF. Solo se pueden subir archivos PDF.") "Archivo no valido"
+                    Function_Return "" // cadena vacia = no se sube
+                End
+                Function_Return (CarpetaPdf(C_CarpetaBlanco) + "\" + sFileName)
+            End_Function
+
+            Procedure OnFileFinished String sFileName String sLocalPath
+                Send ComprobarArchivoSubido sFileName sLocalPath
+            End_Procedure
+        End_Object
+
+        // Zona de drop -> carpeta 'blanco'
+        Object oGrupoBlanco is a cWebGroup
+            Set psCaption to "Blanco"
+            Set piColumnSpan to 6
+            Set piColumnIndex to 0
+            Set piColumnCount to 1
+            Set piMinHeight to 250
+            WebSetResponsive piColumnSpan rmMobile to 4
+
+            Object oArchivosBlanco is a cWebHtmlBox
+                Set piColumnSpan to 1
+                Set psHtml to ""
+            End_Object
+        End_Object
+
+        // Zona de drop -> carpeta 'negro'
+        Object oGrupoNegro is a cWebGroup
+            Set psCaption to "Negro"
+            Set piColumnSpan to 6
+            Set piColumnIndex to 6
+            Set piColumnCount to 1
+            Set piMinHeight to 250
+            WebSetResponsive piColumnSpan rmMobile to 4
+            WebSetResponsive piColumnIndex rmMobile to 0
+
+            Object oArchivosNegro is a cWebHtmlBox
+                Set piColumnSpan to 1
+                Set psHtml to ""
+            End_Object
+        End_Object
+    End_Object
+
+    // Helper de drag & drop de archivos: los dos grupos son zonas de drop
+    Object oDropPdfHelper is a cWebDragDropFileHelper
+        Send RegisterDropTarget oGrupoBlanco C_WebDropOnControl
+        Send RegisterDropTarget oGrupoNegro C_WebDropOnControl
+
+        // Se llama por cada archivo soltado. Devuelve la ruta donde guardarlo
+        // o "" para no subirlo.
+        Function OnFileDrop String sFileName BigInt iBytes String sMime Handle hoDropTarget Integer eDropPosition Returns String
+            String sCarpeta
+
+            Move (NombreArchivoSeguro(sFileName)) to sFileName
+            If (not(EsNombrePdf(sFileName, sMime))) Begin
+                Send ShowInfoBox ("'" + sFileName + "' no es un PDF. Solo se pueden subir archivos PDF.") "Archivo no valido"
+                Function_Return ""
+            End
+
+            If (hoDropTarget = oGrupoBlanco) Move C_CarpetaBlanco to sCarpeta
+            Else If (hoDropTarget = oGrupoNegro) Move C_CarpetaNegro to sCarpeta
+            Else Function_Return ""
+
+            Function_Return (CarpetaPdf(sCarpeta) + "\" + sFileName)
+        End_Function
+
+        Procedure OnFileFinished String sFileName String sLocalPath
+            Send ComprobarArchivoSubido sFileName sLocalPath
+        End_Procedure
+    End_Object
+
+    // Segunda validacion, comun al boton y al drag & drop
+    Procedure ComprobarArchivoSubido String sFileName String sLocalPath
+        If (not(ValidarPdfSubido(sLocalPath))) Begin
+            Send ShowInfoBox ("'" + sFileName + "' tiene extension .pdf pero no es un PDF valido. Se ha borrado.") "Archivo no valido"
+        End
+        Send MostrarArchivos
+    End_Procedure
+
+    // HTML con la lista de PDFs de una carpeta
+    Function HtmlArchivos String sCarpeta Returns String
+        String[] asArchivos
+        String sHtml
+        Integer i iCount
+
+        Move (ListarPdfs(sCarpeta)) to asArchivos
+        Move (SizeOfArray(asArchivos)) to iCount
+
+        Move '<div style="min-height:200px;border:2px dashed #9e9e9e;border-radius:6px;padding:10px;">' to sHtml
+        Move (sHtml + '<div style="opacity:.7;margin-bottom:8px;">Arrastra aqui los PDFs</div>') to sHtml
+        If (iCount = 0) Begin
+            Move (sHtml + '<div><i>No hay archivos</i></div>') to sHtml
+        End
+        Else Begin
+            Move (sHtml + '<ul style="margin:0;padding-left:18px;">') to sHtml
+            For i from 0 to (iCount - 1)
+                Move (sHtml + "<li>" + HtmlSeguro(asArchivos[i]) + "</li>") to sHtml
+            Loop
+            Move (sHtml + "</ul>") to sHtml
+        End
+        Move (sHtml + "</div>") to sHtml
+
+        Function_Return sHtml
+    End_Function
+
+    Procedure MostrarArchivos
+        WebSet psHtml of oArchivosBlanco to (HtmlArchivos(Self, C_CarpetaBlanco))
+        WebSet psHtml of oArchivosNegro to (HtmlArchivos(Self, C_CarpetaNegro))
+    End_Procedure
+
+    Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
+        Send MostrarArchivos
+    End_Procedure
+
+End_Object

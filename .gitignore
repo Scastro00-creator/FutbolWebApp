@@ -8,3 +8,9 @@ Programs/
 *.tag
 *.cch
 *.err
+
+# SPRINT 6: los PDFs subidos no se versionan (solo las carpetas)
+blanco/*
+!blanco/.gitkeep
+negro/*
+!negro/.gitkeep

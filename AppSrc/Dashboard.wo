@@ -15,6 +15,7 @@ Use SelectPosicion.wo
 Use SelectEquipo.wo
 Use SelectEntrenador.wo
 Use SelectJugador.wo
+Use SubirFiles.wo
 
 // SPRINT 2 - NAVEGACION
 // El Dashboard es la primera vista de la pila (ViewStack). Desde los tiles ya
@@ -98,6 +99,20 @@ Object oDashboard is a cWebView
             Set psHtml to '<div class="WebCon_Sizer" data-ServerOnClick="openview"><div class="Tile_Title">Jugadores</div><div class="Tile_Subtitle">Fichas de jugadores</div></div>'
 
             WebRegisterPath ntNavigateForward oSelectJugador
+
+            Procedure OnClick String sId String sParam
+                Send NavigatePath
+            End_Procedure
+        End_Object
+
+        // SPRINT 6: tile para la vista de subida de PDFs
+        Object oTileSubirFiles is a cWebHtmlBox
+            Set pbServerOnClick to True
+            Set piColumnSpan to 24
+            Set psCSSClass to "Tile LightAlternate"
+            Set psHtml to '<div class="WebCon_Sizer" data-ServerOnClick="openview"><div class="Tile_Title">Subir PDFs</div><div class="Tile_Subtitle">Carpetas blanco y negro</div></div>'
+
+            WebRegisterPath ntNavigateForward oSubirFiles
 
             Procedure OnClick String sId String sParam
                 Send NavigatePath

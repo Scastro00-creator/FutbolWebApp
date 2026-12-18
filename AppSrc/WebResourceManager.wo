@@ -1,4 +1,19 @@
 Use cWebResourceManager.pkg
+Use RutasPdf.pkg
 
 Object oWebResourceManager is a cWebResourceManager
+
+    // SPRINT 6: carpetas donde se pueden subir PDFs (vista oSubirFiles).
+    // Hay que registrarlas al crear el objeto para que todos los procesos
+    // del pool de la web app las tengan permitidas.
+    Procedure End_Construct_Object
+        Forward Send End_Construct_Object
+
+        Send CrearCarpetaPdf C_CarpetaBlanco
+        Send CrearCarpetaPdf C_CarpetaNegro
+
+        Send RegisterUploadFolder (CarpetaPdf(C_CarpetaBlanco))
+        Send RegisterUploadFolder (CarpetaPdf(C_CarpetaNegro))
+    End_Procedure
+
 End_Object

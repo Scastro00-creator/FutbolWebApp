@@ -1,0 +1,112 @@
+// C:\FutbolWebApp\AppSrc\RutasPdf.pkg
+//
+// SPRINT 6 - Funciones comunes para la subida de PDFs (vista oSubirFiles).
+// Los PDFs se guardan en dos carpetas dentro del proyecto:
+//     <carpeta del proyecto>\blanco
+//     <carpeta del proyecto>\negro
+// La carpeta del proyecto es psHome del workspace (C:\FutbolWebApp\).
+
+Use Seq_chnl.pkg
+
+Define C_CarpetaBlanco for "blanco"
+Define C_CarpetaNegro  for "negro"
+
+// Ruta absoluta de una de las carpetas (sin barra final)
+Function CarpetaPdf Global String sNombre Returns String
+    String sHome
+    Get psHome of (phoWorkspace(ghoApplication)) to sHome
+    If (Right(sHome, 1) <> "\") Move (sHome + "\") to sHome
+    Function_Return (sHome + sNombre)
+End_Function
+
+// Crea la carpeta si todavia no existe
+Procedure CrearCarpetaPdf Global String sNombre
+    String sRuta
+    Boolean bExiste
+    Move (CarpetaPdf(sNombre)) to sRuta
+    File_Exist sRuta bExiste
+    If (not(bExiste)) Begin
+        Make_Directory sRuta
+    End
+End_Procedure
+
+// Quita del nombre cualquier parte de ruta para que no se pueda salir de la carpeta
+Function NombreArchivoSeguro Global String sFileName Returns String
+    Move (Replaces("\", sFileName, "_")) to sFileName
+    Move (Replaces("/", sFileName, "_")) to sFileName
+    Move (Replaces(":", sFileName, "_")) to sFileName
+    Move (Replaces("..", sFileName, "_")) to sFileName
+    Function_Return (Trim(sFileName))
+End_Function
+
+// Primera validacion (antes de subir): extension .pdf y tipo MIME de PDF.
+// Algunos navegadores no envian el MIME, por eso se acepta vacio.
+Function EsNombrePdf Global String sFileName String sMime Returns Boolean
+    Boolean bExtension bMime
+    Move (Lowercase(Right(Trim(sFileName), 4)) = ".pdf") to bExtension
+    Move (sMime = "" or Pos("pdf", Lowercase(sMime)) > 0) to bMime
+    Function_Return (bExtension and bMime)
+End_Function
+
+// Segunda validacion (despues de subir): un PDF real siempre empieza por "%PDF-".
+// Asi no vale con cambiarle la extension a otro tipo de archivo.
+Function EsContenidoPdf Global String sRuta Returns Boolean
+    Integer iCanal
+    String sCabecera
+    Boolean bExiste
+
+    File_Exist sRuta bExiste
+    If (not(bExiste)) Function_Return False
+
+    Move (Seq_New_Channel()) to iCanal
+    If (iCanal = DF_SEQ_CHANNEL_NOT_AVAILABLE) Function_Return False
+
+    Direct_Input channel iCanal ("binary: " + sRuta)
+    Read_Block channel iCanal sCabecera 5
+    Close_Input channel iCanal
+    Send Seq_Release_Channel iCanal
+
+    Function_Return (sCabecera = "%PDF-")
+End_Function
+
+// Comprueba el archivo subido. Si no es un PDF de verdad lo borra.
+// Devuelve True si el archivo se queda.
+Function ValidarPdfSubido Global String sRuta Returns Boolean
+    If (EsContenidoPdf(sRuta)) Function_Return True
+    EraseFile sRuta
+    Function_Return False
+End_Function
+
+// Escapa los caracteres especiales para mostrar texto dentro de HTML
+Function HtmlSeguro Global String sTexto Returns String
+    Move (Replaces("&", sTexto, "&amp;")) to sTexto
+    Move (Replaces("<", sTexto, "&lt;")) to sTexto
+    Move (Replaces(">", sTexto, "&gt;")) to sTexto
+    Move (Replaces('"', sTexto, "&quot;")) to sTexto
+    Function_Return sTexto
+End_Function
+
+// Devuelve en un array los nombres de los PDF que hay en una carpeta, ordenados
+Function ListarPdfs Global String sNombre Returns String[]
+    String[] asArchivos
+    String sLinea sRuta
+    Integer iCanal
+
+    Move (CarpetaPdf(sNombre)) to sRuta
+    Move (Seq_New_Channel()) to iCanal
+    If (iCanal = DF_SEQ_CHANNEL_NOT_AVAILABLE) Function_Return asArchivos
+
+    Direct_Input channel iCanal ("dir: " + sRuta + "\*.pdf")
+    While (not(SeqEof))
+        Readln channel iCanal sLinea
+        Move (Trim(sLinea)) to sLinea
+        // Las carpetas salen entre corchetes: [nombre]
+        If (sLinea <> "" and Left(sLinea, 1) <> "[") Begin
+            Move sLinea to asArchivos[SizeOfArray(asArchivos)]
+        End
+    Loop
+    Close_Input channel iCanal
+    Send Seq_Release_Channel iCanal
+
+    Function_Return (SortArray(asArchivos))
+End_Function
